@@ -5,6 +5,8 @@ The platform keeps the **current state** and a **recent history** of every devic
 **archives all raw telemetry**, and exposes an **internal support API** to inspect
 one device. Everything is provisioned with **Terraform**: no console changes.
 
+Short version for reviewers: [`docs/ONE-PAGER.md`](docs/ONE-PAGER.md).
+
 | Requirement | Implementation |
 |---|---|
 | Device ingestion | AWS IoT Core, MQTT over TLS 8883, X.509 client certificate per device |
@@ -161,6 +163,22 @@ Billing → Bills a day later.
 
 ---
 
+## Optional: custom domains
+
+Devices and the support API can use stable hostnames (for example `mqtt.thermo.example.com`
+and `api.thermo.example.com`) instead of the account-specific AWS endpoints, so moving to
+another region or account is a DNS change, not a firmware change. DNS can stay at any
+provider; records come from `terraform output dns_records`.
+
+1. Set `api_domain_name` and `mqtt_domain_name` in `terraform.tfvars`, run `make apply`,
+   create the two ACM validation CNAMEs.
+2. When the certificate is `ISSUED`, set `custom_domains_validated = true`, run `make apply`,
+   create the `api` and `mqtt` CNAMEs. `api_url` / `iot_endpoint` outputs switch automatically.
+
+The IoT domain configuration takes a couple of minutes to start serving the new certificate.
+
+---
+
 ## Key design decisions and trade-offs
 
 ### Security model
@@ -242,6 +260,9 @@ Billing → Bills a day later.
 | Device offline | Fleet-silent alarm (per platform) | Device reconnects with backoff; QoS 1 resend |
 | Firehose or S3 delivery issue | Archive-stale alarm | Firehose retries for 24 h; failed records go to `errors/` |
 
+The archive trails live data by the Firehose buffer (60 s), so a replay restores
+everything up to the last delivered batch.
+
 **S3 is the source of truth.** DynamoDB is a derived, rebuildable view.
 `scripts/replay-from-s3.py` pushes archived records back through the same ingest
 code path.
@@ -267,8 +288,9 @@ CMK, or always-on compute. Every component bills per request or per GB. A demo w
 one device publishing every minute costs cents per month. The budget
 (`monthly_budget_usd`) emails at 80 % forecast and 100 % actual.
 
-**At fleet scale:** 100,000 devices, one message every 5 min, about 864 M
-messages/month. These are approximate US East list prices, not verified against
+**At fleet scale:** the brief does not size the fleet, so this is an illustrative
+assumption: 100,000 devices, one message every 5 min ("every few minutes"), about 864 M
+messages/month. Cost is linear, so 10,000 devices is roughly a tenth of this. These are approximate US East list prices, not verified against
 current pricing; use the AWS Pricing Calculator before relying on them.
 
 | Component | Driver | ≈ USD / month |
