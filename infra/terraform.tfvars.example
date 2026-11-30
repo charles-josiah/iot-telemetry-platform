@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars (git-ignored) and adjust.
+aws_region  = "us-east-2"
+project     = "thermo"
+environment = "dev"
+
+# One CSR per device must exist at certs/<id>/device.csr  (make csr DEVICE=<id>)
+device_ids = ["thermostat-001"]
+
+# Receives alarm + budget notifications (confirm the SNS subscription email).
+alarm_email        = "you@example.com"
+monthly_budget_usd = 10

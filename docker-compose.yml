@@ -1,0 +1,40 @@
+# Runner for the platform tooling (used on a Linux host, e.g. a small cloud VM).
+#
+#   docker compose build
+#   ./tb make apply                       # = docker compose run --rm toolbox, as your UID
+#   docker compose up -d simulator        # device publishing 24/7 for the demo
+#
+# AWS credentials live OUTSIDE the repo, in ${AWS_CREDS_DIR:-~/.aws-thermo}
+# (files "credentials" + "config", chmod 600), mounted read-only.
+x-common: &common
+  build: .
+  image: thermo-toolbox:latest
+  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"   # ./tb exports these
+  volumes:
+    - .:/workspace
+    - ${AWS_CREDS_DIR:-~/.aws-thermo}:/home/ops/.aws:ro
+  environment:
+    AWS_PROFILE: ${AWS_PROFILE:-thermo}
+    AWS_REGION: ${AWS_REGION:-us-east-2}
+
+services:
+  toolbox:
+    <<: *common
+    stdin_open: true
+    tty: true
+
+  simulator:
+    <<: *common
+    # The simulator only needs its certificate, not AWS credentials.
+    volumes:
+      - ./simulator:/workspace/simulator:ro
+      - ./certs:/workspace/certs:ro
+    environment:
+      IOT_ENDPOINT: ${IOT_ENDPOINT:-}  # written to .env by: make env
+      THING_NAME: ${THING_NAME:-thermostat-001}
+      INTERVAL_SECONDS: ${INTERVAL_SECONDS:-60}
+    command: ["python", "simulator/simulator.py"]
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "3" }

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Run a command in the toolbox container as the current host user.
+#   ./tb make apply      ./tb aws sts get-caller-identity      ./tb   (interactive shell)
+set -euo pipefail
+cd "$(dirname "$0")"
+export HOST_UID="$(id -u)" HOST_GID="$(id -g)"
+tty_flag=(); [[ -t 0 ]] || tty_flag=(-T)
+exec docker compose run --rm "${tty_flag[@]}" toolbox "${@:-bash}"
