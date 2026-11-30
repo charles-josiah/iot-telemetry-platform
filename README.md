@@ -5,7 +5,8 @@ The platform keeps the **current state** and a **recent history** of every devic
 **archives all raw telemetry**, and exposes an **internal support API** to inspect
 one device. Everything is provisioned with **Terraform**: no console changes.
 
-Short version for reviewers: [`docs/ONE-PAGER.md`](docs/ONE-PAGER.md).
+Short version for reviewers: [`docs/ONE-PAGER.md`](docs/ONE-PAGER.md) · live test run:
+[`docs/TEST-EVIDENCE.md`](docs/TEST-EVIDENCE.md) · adding devices: [`docs/ADD-DEVICE.md`](docs/ADD-DEVICE.md).
 
 | Requirement | Implementation |
 |---|---|

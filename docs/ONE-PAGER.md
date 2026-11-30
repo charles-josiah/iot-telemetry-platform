@@ -29,6 +29,7 @@ Ingestion via custom MQTT domain · state + history via API (200) · unsigned ca
 malformed id (400) · cross-device publish blocked by policy · revoked certificate cannot connect ·
 invalid payload → `RejectedMessages` → alarm e-mail received · state deleted → **replayed from S3** → restored ·
 DLQ empty, all alarms OK · `terraform plan` shows no drift · 18 unit tests pass.
+Full log excerpts: [TEST-EVIDENCE.md](TEST-EVIDENCE.md). Device onboarding: [ADD-DEVICE.md](ADD-DEVICE.md).
 
 ## Cost and scale
 No idle cost: no VPC, NAT, CMK or always-on compute; everything is per request/GB. The brief does not size the fleet,

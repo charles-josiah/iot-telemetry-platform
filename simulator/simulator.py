@@ -77,7 +77,7 @@ class Thermostat:
         }
 
 
-def build_client(args, disconnected):
+def build_client(args, disconnected, connected):
     certs = Path(args.certs_dir)
     device_dir = certs / args.thing_name
     paths = {
@@ -107,6 +107,7 @@ def build_client(args, disconnected):
             log.error("connect refused: %s", reason_code)
         else:
             log.info("connected to %s as %s", args.endpoint, args.thing_name)
+            connected.set()
 
     def on_disconnect(_c, _u, _flags, reason_code, _props):
         if not disconnected.is_set():
@@ -124,14 +125,20 @@ def main():
 
     stop = threading.Event()
     disconnected = threading.Event()
+    connected = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
 
-    client = build_client(args, disconnected)
+    client = build_client(args, disconnected, connected)
     if args.spoof_as:
         client.reconnect_delay_set(min_delay=3600, max_delay=3600)  # observe the drop, do not retry
     client.connect(args.endpoint, 8883, keepalive=30)
     client.loop_start()
+    # Never publish before CONNACK: AWS IoT closes connections that do.
+    if not connected.wait(timeout=15):
+        log.error("no CONNACK from %s within 15 s (certificate inactive or policy denied?)", args.endpoint)
+        client.loop_stop()
+        return 1
 
     topic_device = args.spoof_as or args.thing_name
     topic = f"{args.topic_prefix}/{topic_device}"
