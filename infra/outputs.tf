@@ -1,6 +1,10 @@
 output "iot_endpoint" {
-  description = "AWS IoT Core ATS data endpoint (MQTT over TLS, port 8883)."
-  value       = data.aws_iot_endpoint.ats.endpoint_address
+  description = "Host devices connect to (MQTT over TLS, port 8883): the custom domain when enabled, else the AWS IoT ATS endpoint."
+  value       = local.mqtt_custom ? var.mqtt_domain_name : data.aws_iot_endpoint.ats.endpoint_address
+}
+
+output "iot_endpoint_aws" {
+  value = data.aws_iot_endpoint.ats.endpoint_address
 }
 
 output "telemetry_topic_prefix" {
@@ -14,8 +18,36 @@ output "device_certificates_pem" {
 }
 
 output "api_url" {
-  description = "Support API base URL. Call GET <api_url>/devices/<id> with SigV4."
-  value       = trimsuffix(aws_apigatewayv2_api.support.api_endpoint, "/")
+  description = "Support API base URL (custom domain when enabled). Call GET <api_url>/devices/<id> with SigV4."
+  value       = local.api_custom ? "https://${var.api_domain_name}" : trimsuffix(aws_apigatewayv2_api.support.api_endpoint, "/")
+}
+
+output "api_url_aws" {
+  value = trimsuffix(aws_apigatewayv2_api.support.api_endpoint, "/")
+}
+
+output "dns_records" {
+  description = "Records to create at the external DNS provider (ClouDNS). Validation first; api/mqtt after phase 2."
+  value = concat(
+    [for o in(local.use_custom ? aws_acm_certificate.custom[0].domain_validation_options : []) : {
+      purpose = "acm-validation (${o.domain_name})"
+      name    = trimsuffix(o.resource_record_name, ".")
+      type    = o.resource_record_type
+      value   = trimsuffix(o.resource_record_value, ".")
+    }],
+    local.api_custom ? [{
+      purpose = "support API"
+      name    = var.api_domain_name
+      type    = "CNAME"
+      value   = aws_apigatewayv2_domain_name.api[0].domain_name_configuration[0].target_domain_name
+    }] : [],
+    local.mqtt_custom ? [{
+      purpose = "device MQTT endpoint"
+      name    = var.mqtt_domain_name
+      type    = "CNAME"
+      value   = data.aws_iot_endpoint.ats.endpoint_address
+    }] : [],
+  )
 }
 
 output "ingest_function_name" {

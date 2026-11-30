@@ -8,4 +8,9 @@ device_ids = ["thermostat-001"]
 
 # Receives alarm + budget notifications (confirm the SNS subscription email).
 alarm_email        = "you@example.com"
-monthly_budget_usd = 10
+monthly_budget_usd = 5
+
+# Optional custom domains (DNS hosted outside AWS, records from `terraform output dns_records`).
+# api_domain_name          = "api.thermo.example.com"
+# mqtt_domain_name         = "mqtt.thermo.example.com"
+# custom_domains_validated = false   # true after the ACM certificate is ISSUED

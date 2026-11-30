@@ -60,7 +60,7 @@ variable "log_retention_days" {
 variable "api_throttle_rate" {
   description = "Steady-state requests per second allowed on the support API."
   type        = number
-  default     = 10
+  default     = 5
 }
 
 variable "api_throttle_burst" {
@@ -78,7 +78,7 @@ variable "alarm_email" {
 variable "monthly_budget_usd" {
   description = "Monthly account budget (USD) used for cost alerts."
   type        = number
-  default     = 10
+  default     = 5
 }
 
 variable "fleet_silence_minutes" {
@@ -95,6 +95,24 @@ variable "force_destroy_buckets" {
 
 variable "table_deletion_protection" {
   description = "Enable DynamoDB deletion protection. False for this exercise, true in production."
+  type        = bool
+  default     = false
+}
+
+variable "api_domain_name" {
+  description = "Optional custom hostname for the support API (e.g. api.example.com). Empty = AWS default URL."
+  type        = string
+  default     = ""
+}
+
+variable "mqtt_domain_name" {
+  description = "Optional custom hostname devices connect to (e.g. mqtt.example.com). Empty = AWS IoT ATS endpoint."
+  type        = string
+  default     = ""
+}
+
+variable "custom_domains_validated" {
+  description = "Set to true once the ACM certificate is ISSUED (validation CNAMEs created). Creates the API and IoT custom domains."
   type        = bool
   default     = false
 }
