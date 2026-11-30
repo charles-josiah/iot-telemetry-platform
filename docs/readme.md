@@ -15,9 +15,11 @@ cost, Before production). The documents below go deeper on specific topics.
 
 ## Suggested reading order
 
-1. **Reviewer, 5 minutes:** ONE-PAGER → TEST-EVIDENCE.
-2. **Deploying it yourself:** aws-account-setup → runner-host → TOOLBOX → project README "Deploy".
-3. **Operating it:** ADD-DEVICE → DNS-AND-CUSTOM-DOMAINS → project README "Reliability and recovery".
+1. **Reviewer, 5 minutes:** [one-pager](one-pager.md) → [test-evidence](test-evidence.md).
+2. **Deploying it yourself:** [aws-account-setup](aws-account-setup.md) → [runner-host](runner-host.md) →
+   [toolbox](toolbox.md) → project README, section [Deploy](../README.md#deploy).
+3. **Operating it:** [add-device](add-device.md) → [dns-and-custom-domains](dns-and-custom-domains.md) →
+   project README, section [Reliability and recovery](../README.md#reliability-and-recovery).
 
 ## Repository map
 
