@@ -1,12 +1,28 @@
 # Smart-home Telemetry Platform on AWS
 
-Connected thermostats publish temperature, humidity and operating status over MQTT.
-The platform keeps the **current state** and a **recent history** of every device,
-**archives all raw telemetry**, and exposes an **internal support API** to inspect
-one device. Everything is provisioned with **Terraform**: no console changes.
+Telemetry platform for connected thermostats, built entirely with Terraform.
 
-**Documentation:** [`docs/README.md`](docs/README.md) (index) · reviewers' summary:
-[`docs/ONE-PAGER.md`](docs/ONE-PAGER.md) · live test run: [`docs/TEST-EVIDENCE.md`](docs/TEST-EVIDENCE.md).
+Each thermostat reports temperature, humidity and operating status over MQTT. The platform:
+
+- keeps the **current state** and a **7-day history** of every device;
+- **archives every raw message** in S3;
+- exposes an **internal support API** to inspect one device.
+
+No manual changes in the AWS console: everything is in `infra/`.
+
+## Quick links
+
+| I want to… | Go to |
+|---|---|
+| Read the 1-page summary | [docs/one-pager.md](docs/one-pager.md) |
+| See it working (live test logs) | [docs/test-evidence.md](docs/test-evidence.md) |
+| Deploy it | [Deploy](#deploy) |
+| Tear it down | [Destroy](#destroy) |
+| Understand the design choices | [Key design decisions](#key-design-decisions-and-trade-offs) |
+| See what's missing for production | [Before production](#before-production) |
+| Browse all documentation | [docs/readme.md](docs/readme.md) |
+
+## Components
 
 | Requirement | Implementation |
 |---|---|
@@ -77,7 +93,7 @@ src/api/handler.py     support API Lambda
 simulator/             device simulator
 scripts/               CSR generation, cert fetch, signed API client, S3 replay, account bootstrap
 tests/                 unit tests (pure logic, no AWS)
-docs/                  index (docs/README.md), one-pager, test evidence, setup, toolbox, devices, DNS
+docs/                  index (docs/readme.md), one-pager, test evidence, setup, toolbox, devices, DNS
 tb                     wrapper: run any command inside the toolbox container
 Dockerfile, docker-compose.yml   toolbox container (terraform, awscli, python)
 ```
@@ -178,7 +194,7 @@ provider; records come from `terraform output dns_records`.
    create the `api` and `mqtt` CNAMEs. `api_url` / `iot_endpoint` outputs switch automatically.
 
 The IoT domain configuration takes a couple of minutes to start serving the new certificate.
-Details, TLS flow and gotchas: [`docs/DNS-AND-CUSTOM-DOMAINS.md`](docs/DNS-AND-CUSTOM-DOMAINS.md).
+Details, TLS flow and gotchas: [`docs/dns-and-custom-domains.md`](docs/dns-and-custom-domains.md).
 
 ---
 

@@ -5,13 +5,13 @@ cost, Before production). The documents below go deeper on specific topics.
 
 | Document | Read it for |
 |---|---|
-| [ONE-PAGER.md](ONE-PAGER.md) | One-page summary for reviewers: what, key decisions, validation, cost, next steps |
-| [TEST-EVIDENCE.md](TEST-EVIDENCE.md) | Live end-to-end test run with real log excerpts (12 tests) |
+| [one-pager.md](one-pager.md) | One-page summary for reviewers: what, key decisions, validation, cost, next steps |
+| [test-evidence.md](test-evidence.md) | Live end-to-end test run with real log excerpts (12 tests) |
 | [aws-account-setup.md](aws-account-setup.md) | One-time account bootstrap: root, read-only console user, IP-restricted deployer; teardown |
 | [runner-host.md](runner-host.md) | Preparing the Linux host and credentials that run the tooling |
-| [TOOLBOX.md](TOOLBOX.md) | The toolbox container and `./tb`: what it is, why it exists, how it isolates credentials |
-| [ADD-DEVICE.md](ADD-DEVICE.md) | Onboarding, blocking, removing a device and rotating its certificate |
-| [DNS-AND-CUSTOM-DOMAINS.md](DNS-AND-CUSTOM-DOMAINS.md) | Optional custom hostnames for MQTT and the API: records, TLS flow, two-phase procedure, gotchas |
+| [toolbox.md](toolbox.md) | The toolbox container and `./tb`: what it is, why it exists, how it isolates credentials |
+| [add-device.md](add-device.md) | Onboarding, blocking, removing a device and rotating its certificate |
+| [dns-and-custom-domains.md](dns-and-custom-domains.md) | Optional custom hostnames for MQTT and the API: records, TLS flow, two-phase procedure, gotchas |
 
 ## Suggested reading order
 

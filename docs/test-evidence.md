@@ -131,7 +131,7 @@ $ ./tb aws sqs get-queue-attributes --queue-url $DLQ --attribute-names Approxima
 "0"
 ```
 
-### 11. Onboarding a second device (procedure in [ADD-DEVICE.md](ADD-DEVICE.md))
+### 11. Onboarding a second device (procedure in [add-device.md](add-device.md))
 ```console
 $ ./tb make csr DEVICE=thermostat-002
 generated /workspace/certs/thermostat-002/device.key
