@@ -5,8 +5,8 @@ The platform keeps the **current state** and a **recent history** of every devic
 **archives all raw telemetry**, and exposes an **internal support API** to inspect
 one device. Everything is provisioned with **Terraform**: no console changes.
 
-Short version for reviewers: [`docs/ONE-PAGER.md`](docs/ONE-PAGER.md) · live test run:
-[`docs/TEST-EVIDENCE.md`](docs/TEST-EVIDENCE.md) · adding devices: [`docs/ADD-DEVICE.md`](docs/ADD-DEVICE.md).
+**Documentation:** [`docs/README.md`](docs/README.md) (index) · reviewers' summary:
+[`docs/ONE-PAGER.md`](docs/ONE-PAGER.md) · live test run: [`docs/TEST-EVIDENCE.md`](docs/TEST-EVIDENCE.md).
 
 | Requirement | Implementation |
 |---|---|
@@ -77,7 +77,8 @@ src/api/handler.py     support API Lambda
 simulator/             device simulator
 scripts/               CSR generation, cert fetch, signed API client, S3 replay, account bootstrap
 tests/                 unit tests (pure logic, no AWS)
-docs/                  account setup, runner host
+docs/                  index (docs/README.md), one-pager, test evidence, setup, toolbox, devices, DNS
+tb                     wrapper: run any command inside the toolbox container
 Dockerfile, docker-compose.yml   toolbox container (terraform, awscli, python)
 ```
 
@@ -177,6 +178,7 @@ provider; records come from `terraform output dns_records`.
    create the `api` and `mqtt` CNAMEs. `api_url` / `iot_endpoint` outputs switch automatically.
 
 The IoT domain configuration takes a couple of minutes to start serving the new certificate.
+Details, TLS flow and gotchas: [`docs/DNS-AND-CUSTOM-DOMAINS.md`](docs/DNS-AND-CUSTOM-DOMAINS.md).
 
 ---
 
