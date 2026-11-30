@@ -80,11 +80,92 @@ outside AWS, hence two applies.
 ./tb make query && ./tb make simulate                # both now use the custom names
 ```
 
-Check a record against the authoritative server (bypasses resolver caches):
+## Validating the records with `dig`
 
-```bash
-dig +short CNAME mqtt.thermo.example.com @<your-dns-provider-nameserver>
+Real commands and outputs from this deployment (zone `faznada.xyz`, DNS hosted at ClouDNS).
+
+**1. Find the authoritative nameservers of the zone**
+```console
+$ dig +short NS faznada.xyz
+ns31.cloudns.net.
+ns32.cloudns.net.
+ns33.cloudns.net.
+ns34.cloudns.net.
 ```
+
+**2. ACM validation records (phase 1).** Each must return its `acm-validations.aws` target.
+```console
+$ dig +short CNAME _295d018bd6b8f1ef17ecb9cf28189173.api.thermo.faznada.xyz
+_b6dfad97977b44086e9d2b7ac87b99e5.wzccmgtwzk.acm-validations.aws.
+$ dig +short CNAME _714494b5ddbd6b1904971f1396657b99.mqtt.thermo.faznada.xyz
+_b8994af4b5bb9b6a4956fd78898eed9f.wzccmgtwzk.acm-validations.aws.
+$ ./tb aws acm list-certificates --query "CertificateSummaryList[].[DomainName,Status]" --output text
+api.thermo.faznada.xyz  ISSUED
+```
+
+**3. Device endpoint: negative caching in action.** The local resolver had asked for the name
+before the record existed and cached "does not exist":
+```console
+$ dig +short CNAME mqtt.thermo.faznada.xyz
+                                                     # empty: cached negative answer
+$ dig +short CNAME mqtt.thermo.faznada.xyz @ns31.cloudns.net
+a13pq2980otyzt-ats.iot.us-east-2.amazonaws.com.     # authoritative server: record is there
+```
+Querying the authoritative nameserver directly bypasses caches. The cached negative answer
+expires after the zone's SOA minimum TTL (1 h here). On macOS the local cache can be flushed
+with `sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder`.
+
+**4. Support API (phase 2).** On hosts without IPv6 connectivity, force IPv4 (`-4`):
+```console
+$ dig +short CNAME api.thermo.faznada.xyz @ns31.cloudns.net
+;; communications error to 2a00:1768:1001:9::31:1#53: timed out
+$ dig -4 +short CNAME api.thermo.faznada.xyz @ns31.cloudns.net
+d-udl90c0s4e.execute-api.us-east-2.amazonaws.com.
+```
+
+**5. TLS: the right certificate is being served.** DNS alone is not enough: the endpoint must
+present the ACM certificate for the custom name (the IoT domain configuration needed about
+2 minutes after apply).
+```console
+$ echo | openssl s_client -connect api.thermo.faznada.xyz:443 -servername api.thermo.faznada.xyz 2>/dev/null \
+    | openssl x509 -noout -subject
+subject=CN = api.thermo.faznada.xyz
+```
+For port 8883, `openssl s_client` hung on the test host, so the server certificate was read
+with a short Python client (no verification, only to print what the endpoint presents):
+```console
+$ python3 - <<'PY' | openssl x509 -inform DER -noout -subject -ext subjectAltName
+import socket, ssl, sys
+host = "mqtt.thermo.faznada.xyz"
+ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+with ctx.wrap_socket(socket.create_connection((host, 8883), timeout=10), server_hostname=host) as s:
+    sys.stdout.buffer.write(s.getpeercert(binary_form=True))
+PY
+subject=CN = api.thermo.faznada.xyz
+X509v3 Subject Alternative Name:
+    DNS:api.thermo.faznada.xyz, DNS:mqtt.thermo.faznada.xyz
+```
+Before the domain configuration propagated, the device failed with
+`CERTIFICATE_VERIFY_FAILED ... Hostname mismatch, certificate is not valid for 'mqtt.thermo.faznada.xyz'`
+because the endpoint still presented the default `*.iot.amazonaws.com` certificate.
+
+**6. End to end**
+```console
+$ ./tb make simulate          # INFO connected to mqtt.thermo.faznada.xyz as thermostat-001
+$ ./tb make query             # HTTP 200 via https://api.thermo.faznada.xyz (SigV4)
+$ curl -s -o /dev/null -w "%{http_code}\n" https://api.thermo.faznada.xyz/devices/thermostat-001
+403                           # unsigned request rejected
+```
+
+### Checklist
+| Check | Command | Expected |
+|---|---|---|
+| Validation CNAMEs | `dig +short CNAME _<hash>.<name>` | `_<hash>.acm-validations.aws.` |
+| Certificate | `aws acm list-certificates` | `ISSUED` |
+| MQTT CNAME | `dig +short CNAME mqtt.<zone> @<authoritative-ns>` | `<prefix>-ats.iot.<region>.amazonaws.com.` |
+| API CNAME | `dig -4 +short CNAME api.<zone> @<authoritative-ns>` | `d-<id>.execute-api.<region>.amazonaws.com.` |
+| TLS on 443 | `openssl s_client … \| openssl x509 -noout -subject` | `CN = api.<zone>` |
+| TLS on 8883 | Python snippet above, or `make simulate` connects without hostname errors | SAN contains `mqtt.<zone>` |
 
 ## Trade-offs and gotchas
 
