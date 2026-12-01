@@ -34,3 +34,7 @@ tests/                     unit tests
 Dockerfile, docker-compose.yml, tb    toolbox container and wrapper
 Makefile                   every operation (make help)
 ```
+
+<br>
+
+:wq!

@@ -66,3 +66,7 @@ until the lifecycle rule deletes them.
 - **Certificate rotation:** generate a new CSR for the same device id and
   `terraform apply -replace='aws_iot_certificate.device["<id>"]'`, then deliver the new
   certificate to the device.
+
+<br>
+
+:wq!

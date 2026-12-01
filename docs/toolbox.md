@@ -83,3 +83,7 @@ docker compose logs -f simulator
 docker compose stop simulator              # before a manual make simulate for the same device
 ```
 See [`runner-host.md`](runner-host.md) for preparing the host and credentials.
+
+<br>
+
+:wq!

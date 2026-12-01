@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import re
+import time
 from decimal import Decimal
 
 import boto3
@@ -51,6 +52,17 @@ def parse_limit(query):
     return max(1, min(value, MAX_LIMIT))
 
 
+def history_key_range(now_ms=None):
+    """Sort-key bounds for readings still inside the retention window.
+
+    DynamoDB TTL deletes expired items in the background, possibly days later,
+    so the query itself excludes readings older than the retention period.
+    """
+    now_ms = now_ms or int(time.time() * 1000)
+    cutoff_ms = max(0, now_ms - RETENTION_DAYS * 24 * 3600 * 1000)
+    return f"H#{cutoff_ms:013d}", "H#9999999999999"
+
+
 def _strip(item):
     return {k: v for k, v in item.items() if k not in ("device_id", "sk", "expires_at")}
 
@@ -74,7 +86,7 @@ def lambda_handler(event, context):
         return _response(404, {"error": f"device {device_id} not found"})
 
     history = _table.query(
-        KeyConditionExpression=Key("device_id").eq(device_id) & Key("sk").begins_with("H#"),
+        KeyConditionExpression=Key("device_id").eq(device_id) & Key("sk").between(*history_key_range()),
         ScanIndexForward=False,
         Limit=limit,
     )["Items"]

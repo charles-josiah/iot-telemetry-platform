@@ -29,7 +29,7 @@ the device only has its X.509 certificate.
 ## Workflow
 
 ```bash
-git clone https://github.com/<you>/<repo>.git && cd <repo>
+git clone https://github.com/charles-josiah/iot-telemetry-platform.git && cd iot-telemetry-platform
 docker compose build
 alias tb=./tb                           # docker compose run --rm toolbox, as your UID
 
@@ -56,3 +56,7 @@ docker compose down
 tb make destroy && tb make clean
 shred -u ~/.aws-thermo/credentials
 ```
+
+<br>
+
+:wq!

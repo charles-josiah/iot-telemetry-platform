@@ -1,5 +1,7 @@
 # Smart-home Telemetry Platform on AWS
 
+[![ci](https://github.com/charles-josiah/iot-telemetry-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/charles-josiah/iot-telemetry-platform/actions/workflows/ci.yml)
+
 Telemetry platform for connected thermostats, built entirely with Terraform.
 
 Each thermostat reports temperature, humidity and operating status over MQTT. The platform:
@@ -114,7 +116,7 @@ Dockerfile, docker-compose.yml   toolbox container (terraform, awscli, python)
 ### Steps
 
 ```bash
-git clone <this repo> && cd <repo>
+git clone https://github.com/charles-josiah/iot-telemetry-platform.git && cd iot-telemetry-platform
 
 # 0. Tooling (pick one)
 docker compose build && alias tb=./tb        # container (runs as your UID)
@@ -380,3 +382,7 @@ In priority order:
 7. **Data governance.** Decide the retention policy with legal/privacy
    (telemetry can reveal occupancy), add customer-managed KMS keys if required, and
    document the data classification.
+
+<br>
+
+:wq!

@@ -182,3 +182,7 @@ $ curl -s -o /dev/null -w "%{http_code}\n" https://api.thermo.faznada.xyz/device
 - **Default endpoints remain open.** Devices and callers can still use the AWS endpoints.
   Before production: `disable_execute_api_endpoint = true` on the API and keep devices on
   the custom name only.
+
+<br>
+
+:wq!

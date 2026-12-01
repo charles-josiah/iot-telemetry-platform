@@ -91,3 +91,13 @@ def test_api_limit_is_clamped(query, expected):
 def test_api_rejects_bad_device_id():
     resp = api.lambda_handler({"pathParameters": {"deviceId": "../../etc"}}, None)
     assert resp["statusCode"] == 400
+
+
+def test_api_history_window_excludes_expired_readings():
+    lo, hi = api.history_key_range(now_ms=1_700_000_000_000)
+    assert lo == "H#" + str(1_700_000_000_000 - 7 * 24 * 3600 * 1000).zfill(13)
+    assert hi == "H#9999999999999"
+    expired = "H#" + str(1_700_000_000_000 - 8 * 24 * 3600 * 1000).zfill(13)
+    fresh = "H#" + str(1_700_000_000_000 - 1000).zfill(13)
+    assert not lo <= expired <= hi
+    assert lo <= fresh <= hi

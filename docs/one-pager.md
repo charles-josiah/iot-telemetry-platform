@@ -28,7 +28,7 @@ support (SigV4) ─► API Gateway HTTP (IAM auth) ─► Lambda api ─► Dyna
 Ingestion via custom MQTT domain · state + history via API (200) · unsigned call (403) · unknown device (404) ·
 malformed id (400) · cross-device publish blocked by policy · revoked certificate cannot connect ·
 invalid payload → `RejectedMessages` → alarm e-mail received · state deleted → **replayed from S3** → restored ·
-DLQ empty, all alarms OK · `terraform plan` shows no drift · 18 unit tests pass.
+DLQ empty, all alarms OK · `terraform plan` shows no drift · 19 unit tests pass.
 Full log excerpts: [test-evidence.md](test-evidence.md). Device onboarding: [add-device.md](add-device.md).
 
 ## Cost and scale
@@ -52,3 +52,7 @@ Pricing Calculator.
   payloads and archive freshness, all to SNS e-mail; CloudWatch dashboard.
 - **Before production (top 3):** CI/CD via OIDC with a scoped role and remote state; fleet provisioning and
   certificate rotation at scale; deletion protection, Object Lock and CloudTrail/GuardDuty. Full list in the README.
+
+<br>
+
+:wq!
