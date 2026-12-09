@@ -121,8 +121,9 @@ data "aws_iam_policy_document" "iot_assume" {
 }
 
 resource "aws_iam_role" "iot_rule" {
-  name               = "${local.name}-iot-rule"
-  assume_role_policy = data.aws_iam_policy_document.iot_assume.json
+  name                 = "${local.name}-iot-rule"
+  assume_role_policy   = data.aws_iam_policy_document.iot_assume.json
+  permissions_boundary = local.workload_boundary_arn
 }
 
 data "aws_iam_policy_document" "iot_rule" {

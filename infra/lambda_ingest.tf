@@ -33,8 +33,9 @@ data "aws_iam_policy_document" "lambda_assume" {
 }
 
 resource "aws_iam_role" "ingest" {
-  name               = "${local.name}-ingest"
-  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
+  name                 = "${local.name}-ingest"
+  assume_role_policy   = data.aws_iam_policy_document.lambda_assume.json
+  permissions_boundary = local.workload_boundary_arn
 }
 
 data "aws_iam_policy_document" "ingest" {

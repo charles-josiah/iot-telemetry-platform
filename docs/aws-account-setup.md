@@ -7,7 +7,7 @@ by hand, because Terraform needs an identity to run as.
 |---|---|---|---|
 | root | root user | bootstrap only, then locked away | — |
 | `console-readonly` | IAM user, console only, MFA | demo / reading the console | `ReadOnlyAccess` (no manual changes possible) |
-| `thermo-deployer` | IAM user, access key only | Terraform + tooling from the runner host | `AdministratorAccess` **+ deny from any IP except the runner** |
+| `thermo-deployer` | IAM user, access key only | Terraform + tooling from the runner host | least-privilege `thermo-deployer` policy **+ deny from any IP except the runner** ([iam-least-privilege.md](iam-least-privilege.md)) |
 
 ## 1. Secure the root user
 
@@ -36,9 +36,8 @@ curl -s https://checkip.amazonaws.com          # run on the runner host
 Open **CloudShell** (as root, this one time) and run the bootstrap script from this repo:
 
 ```bash
-curl -sSO https://raw.githubusercontent.com/charles-josiah/iot-telemetry-platform/main/scripts/bootstrap-deployer.sh
-chmod +x bootstrap-deployer.sh
-./bootstrap-deployer.sh <RUNNER_IP>/32
+git clone https://github.com/charles-josiah/iot-telemetry-platform.git && cd iot-telemetry-platform
+./scripts/bootstrap-deployer.sh <RUNNER_IP>/32
 aws iam create-access-key --user-name thermo-deployer
 ```
 
@@ -53,10 +52,10 @@ docker compose run --rm toolbox aws sts get-caller-identity
 
 From any other IP, the same key gets `AccessDenied` on every call.
 
-> Trade-off: `AdministratorAccess` is broad, because the deployer must create IAM
-> roles and policies. The IP condition limits where it can be used, not what it can
-> do. Production replaces this with CI/CD via OIDC, a scoped role and a permissions
-> boundary (README → Before production #1).
+> The deployer policy is scoped by service, region and the `thermo-` prefix, and it can only create
+> roles that carry the `thermo-workload-boundary` permissions boundary. Details:
+> [iam-least-privilege.md](iam-least-privilege.md). The remaining trade-off is the long-lived access
+> key (README → Before production #1).
 
 ## Teardown
 
@@ -66,9 +65,15 @@ After `make destroy`:
 # CloudShell, as root or an admin
 aws iam list-access-keys --user-name thermo-deployer
 aws iam delete-access-key --user-name thermo-deployer --access-key-id <AKIA...>
+ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 aws iam delete-user-policy --user-name thermo-deployer --policy-name deny-outside-allowed-ips
-aws iam detach-user-policy --user-name thermo-deployer --policy-arn arn:aws:iam::aws:policy/AdministratorAccess
+aws iam detach-user-policy --user-name thermo-deployer --policy-arn arn:aws:iam::$ACCOUNT_ID:policy/thermo-deployer
 aws iam delete-user --user-name thermo-deployer
+for p in thermo-deployer thermo-workload-boundary; do
+  for v in $(aws iam list-policy-versions --policy-arn arn:aws:iam::$ACCOUNT_ID:policy/$p --query 'Versions[?!IsDefaultVersion].VersionId' --output text); do
+    aws iam delete-policy-version --policy-arn arn:aws:iam::$ACCOUNT_ID:policy/$p --version-id $v; done
+  aws iam delete-policy --policy-arn arn:aws:iam::$ACCOUNT_ID:policy/$p
+done
 ```
 
 On the runner host: `shred -u ~/.aws-thermo/credentials`.

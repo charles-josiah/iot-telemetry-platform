@@ -116,3 +116,9 @@ variable "custom_domains_validated" {
   type        = bool
   default     = false
 }
+
+variable "use_permissions_boundary" {
+  description = "Attach the <project>-workload-boundary policy (created by scripts/bootstrap-deployer.sh) to every IAM role this stack creates. The least-privilege deployer can only create roles that carry it."
+  type        = bool
+  default     = true
+}

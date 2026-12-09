@@ -18,6 +18,7 @@ No manual changes in the AWS console: everything is in `infra/`.
 |---|---|
 | Read the 1-page summary | [docs/one-pager.md](docs/one-pager.md) |
 | See it working (live test logs) | [docs/test-evidence.md](docs/test-evidence.md) |
+| Read the design walkthrough (why each service, what-if scenarios) | [docs/design-walkthrough.md](docs/design-walkthrough.md) |
 | Deploy it | [Deploy](#deploy) |
 | Tear it down | [Destroy](#destroy) |
 | Understand the design choices | [Key design decisions](#key-design-decisions-and-trade-offs) |
@@ -227,10 +228,12 @@ Details, TLS flow and gotchas: [`docs/dns-and-custom-domains.md`](docs/dns-and-c
   secret to leak, access is granted by adding a person to the `*-support` IAM group
   (which allows `execute-api:Invoke` on `GET /devices/*` only), and every call is
   attributable. The caller ARN is in the access log and the Lambda log.
-* Terraform runs as a dedicated deployer user whose policy **denies every action
-  from outside the runner's source IP**, so a leaked key is useless elsewhere. It
-  still has broad rights to create IAM roles: that trade-off is first in
-  "Before production".
+* Terraform runs as a dedicated deployer user whose key is denied from any IP except the
+  runner's. The bootstrap ships a **least-privilege deployer policy** (no AdministratorAccess):
+  scoped by service, region and the `thermo-` prefix, and able to create only IAM roles that carry
+  the `thermo-workload-boundary` permissions boundary, so it cannot escalate to admin. The tested
+  environment was first deployed with an IP-restricted admin user; re-running the bootstrap swaps
+  it in place. Details: [`docs/iam-least-privilege.md`](docs/iam-least-privilege.md).
 
 **Data**
 * S3: public access fully blocked, BucketOwnerEnforced, SSE-S3, versioning,
@@ -356,7 +359,7 @@ rules bound storage. The biggest levers, in order:
 In priority order:
 
 1. **Deploy identity and pipeline.** Replace the IP-restricted deployer user with
-   CI/CD using **GitHub OIDC → short-lived IAM role**, scoped by a permissions
+   CI/CD using **GitHub OIDC → short-lived IAM role** carrying the same scoped policy and
    boundary. Humans get IAM Identity Center (SSO + MFA), read-only by default.
    Remote state in S3 with native locking, versioning and encryption. Separate
    accounts per environment (AWS Organizations, SCPs).
