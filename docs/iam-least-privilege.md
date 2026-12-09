@@ -78,6 +78,14 @@ Terraform attaches the boundary to every role (`use_permissions_boundary = true`
 On an existing stack the first `make apply` after the bootstrap updates the four roles in
 place: the deployer is allowed to add the boundary, never to remove it.
 
+> **DNS is a manual step.** The custom domain used here is not hosted in Route 53 (its DNS is at an
+> external provider without an API on the plan in use), so Terraform cannot create the records and
+> the deployer policy grants no `route53:*` permission. The four CNAMEs (two ACM validations,
+> `mqtt.<zone>`, `api.<zone>`) are created by hand from `terraform output dns_records`; see
+> [dns-and-custom-domains.md](dns-and-custom-domains.md). Only `api.<zone>` changes after a full
+> destroy and apply. With the zone in Route 53, the records would move into Terraform and the
+> policy would gain `route53:ChangeResourceRecordSets` scoped to that one hosted zone.
+
 ## Trade-offs
 
 - **Service wildcards on project resources** (`dynamodb:*` on `table/thermo-*`). The scope is the
