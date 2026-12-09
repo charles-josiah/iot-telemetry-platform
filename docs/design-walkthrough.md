@@ -31,8 +31,17 @@ few dollars, with no manual changes. Each choice below follows from that.
    generated on the device side and only the CSR goes to AWS, so the key never exists in the
    repository, in Terraform state or in AWS. One certificate per device means the broker never
    accepts an anonymous or shared identity, and a compromised device is revoked on its own.
-   An open broker lets anyone on the network inject false telemetry (a classic classroom
-   attack against MQTT); here a connection without a valid certificate is refused.
+   This decision comes from a lab I built and ran with my students as a Cryptography and Network
+   Security instructor:
+   [Workshop 04: interception and data-injection attacks on unencrypted MQTT (IoT)](https://github.com/charles-josiah/Aulas/blob/master/2026-07-Lab-Cripto-e-SegRedes/Workshops/04-Captura_de_Tr%C3%A1fego_MQTT.md).
+   In it, students run a Mosquitto broker without TLS, capture the username/password from the
+   CONNECT packet and the application token from the JSON payload in clear text with
+   tcpdump/tshark, then inject false sensor readings until the monitoring dashboard shows a
+   critical temperature that does not exist. The workshop closes with the mitigations: TLS on
+   port 8883, per-topic ACLs and validation of the message origin. This platform applies all
+   three: mutual TLS is mandatory, there is no shared password or token to sniff (each device
+   proves its identity with its own certificate), the IoT policy is a per-device topic ACL, and
+   the origin (`device_id`) is taken from the authenticated topic, never from the payload.
 2. **IoT Core.** MQTT over mutual TLS. One fleet policy uses the Thing name as a variable: a
    certificate can only connect with its own client id and publish to `telemetry/<thing-name>`.
    Publishing to another device's topic makes the broker close the connection (tested).
