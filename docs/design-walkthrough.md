@@ -26,6 +26,27 @@ few dollars, with no manual changes. Each choice below follows from that.
 | **Everything validated live** | Each requirement was exercised against the real deployment, including failure and recovery, and the logs kept ([test-evidence.md](test-evidence.md)) |
 | **Destroy in one command** | `force_destroy` on the bucket and no deletion protection, on purpose for an exercise; both flip in production |
 
+## Architecture at a glance
+
+```mermaid
+flowchart LR
+    D["Thermostat<br/>X.509 cert + key"] -->|"MQTT / mutual TLS :8883"| I["AWS IoT Core<br/>per-device policy"]
+    I --> R{{"IoT rule<br/>device_id = topic(2)<br/>received_at = broker time"}}
+    R -->|async invoke| L["Lambda ingest<br/>validate + write"]
+    L --> T[("DynamoDB<br/>STATE + history (TTL 7 d)")]
+    R --> F["Firehose<br/>60 s buffer, gzip"]
+    F --> S[("S3 raw archive<br/>source of truth")]
+    R -.->|action error| Q[["SQS DLQ"]]
+    L -.->|after 2 retries| Q
+    U["Support engineer<br/>IAM / SigV4"] --> A["API Gateway HTTP<br/>GET /devices/{id}"]
+    A --> LA["Lambda api<br/>read-only"]
+    LA --> T
+    S -.->|replay| L
+```
+
+Two independent paths leave the rule: processing (Lambda → DynamoDB) and archive (Firehose → S3).
+The support API only reads. The dotted lines are failure handling and recovery.
+
 ## 1. The path of one message
 
 1. **Device identity.** Each thermostat has its own X.509 certificate. The private key is
@@ -96,6 +117,27 @@ What each file creates and the line that matters in it.
 | `scripts/` | CSR, certs, SigV4 client, replay, bootstrap | Replay is idempotent; the bootstrap is the only resource outside Terraform |
 | `bootstrap/` | deployer policy, workload boundary | Templates rendered by the bootstrap; validated with IAM Access Analyzer |
 | `Dockerfile`, `tb`, compose | toolbox | Terraform checksum-verified; runs as the host UID; credentials read-only; simulator without AWS credentials |
+
+### DynamoDB key model
+
+One table, one partition per device, two kinds of item:
+
+| `device_id` (PK) | `sk` (SK) | Attributes | Lifetime |
+|---|---|---|---|
+| `thermostat-001` | `STATE` | `last_ts`, `received_at`, `temperature_c`, `humidity_pct`, `status`, `firmware` | permanent, one per device |
+| `thermostat-001` | `H#1796080208829` | `ts`, `received_at`, `temperature_c`, `humidity_pct`, `status`, `expires_at` | TTL: `expires_at` = ts + 7 days |
+
+- The history key is `H#` + the device timestamp in **epoch milliseconds, zero-padded to 13 digits**.
+  As a string it sorts exactly like the number, so a descending `Query` on `sk` returns the newest
+  readings first, and a `between` on two keys selects a time window (the API asks only for the last
+  7 days, because TTL deletes expired items lazily, sometimes days later).
+- Same device + same timestamp = same key, so a duplicate MQTT delivery overwrites itself (idempotent).
+- **STATE uses a conditional update:** `SET … ` with `ConditionExpression: attribute_not_exists(last_ts)
+  OR last_ts < :ts`. DynamoDB evaluates the condition and applies the write **atomically on the item**.
+  If two Lambda invocations for the same device race (async invocations are not ordered), each write is
+  checked against the value actually stored at that instant: the newer reading always wins, an older one
+  fails the condition (`ConditionalCheckFailedException`, logged as `stale`) and leaves STATE untouched.
+  No locks, no read-before-write, no lost update. History is written for both readings either way.
 
 ## 4. Deep dive: decisions and what-if scenarios
 
@@ -173,6 +215,19 @@ region, DynamoDB global tables or restore, S3 replication, sized by an RTO/RPO t
 **How do you know before a customer does?** Eight alarms to e-mail. Fleet-silent (no telemetry for
 15 minutes) catches a dead pipeline even when nothing throws an error; DLQ depth, Lambda errors and
 throttles, API 5xx, rejected payloads and archive freshness cover the rest, on one dashboard.
+
+**Doesn't the fleet-silent alarm cause false positives?** It can, by design: with
+`treat_missing_data = "breaching"`, no data counts as an alarm, so it also fires during planned
+maintenance, a deliberate shutdown of the simulator, or quiet hours in a small fleet. Ways to handle it:
+- **Maintenance window:** `aws cloudwatch disable-alarm-actions --alarm-names thermo-dev-fleet-silent`
+  before, `enable-alarm-actions` after. The alarm still evaluates; it just doesn't notify. In production,
+  wrap this in the change procedure (or a composite alarm gated by a maintenance flag).
+- **Window length:** `fleet_silence_minutes` (default 15) sets the evaluation window; a fleet that
+  legitimately goes quiet needs a longer one.
+- **Fewer flaps:** require M of N periods (`datapoints_to_alarm`) instead of every period.
+- **At real scale:** "zero messages" is too coarse. Alarm on a drop against the expected rate
+  (CloudWatch anomaly detection on invocations) and add per-device last-seen detection, so one region
+  or customer going dark is visible even while the fleet total looks healthy.
 
 **Onboarding a device.** CSR, add it to `device_ids`, apply (4 resources), fetch the certificate:
 done live with thermostat-002 ([add-device.md](add-device.md)). At scale, fleet provisioning.
